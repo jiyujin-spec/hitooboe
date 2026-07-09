@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人覚え - 人を覚えるためのツール</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#3a6b5c">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+  :root {
+    --bg: #f5f3ef;
+    --card: #ffffff;
+    --ink: #2b2b2b;
+    --sub: #7a7a72;
+    --accent: #3a6b5c;
+    --accent-light: #e3efe9;
+    --danger: #b5514c;
+    --border: #e2ded6;
+    --shadow: 0 2px 8px rgba(0,0,0,.07);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    padding-bottom: 80px;
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  header h1 { font-size: 20px; letter-spacing: .08em; color: var(--accent); }
+  header .sub { font-size: 11px; color: var(--sub); }
+  .header-btns { display: flex; gap: 8px; }
+
+  main { max-width: 900px; margin: 0 auto; padding: 20px 16px; }
+
+  /* buttons */
+  button {
+    font-family: inherit;
+    font-size: 14px;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 16px;
+    cursor: pointer;
+    background: #ecebe6;
+    color: var(--ink);
+    transition: filter .15s;
+  }
+  button:hover { filter: brightness(.95); }
+  button.primary { background: var(--accent); color: #fff; }
+  button.danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+  button.ghost { background: transparent; color: var(--sub); border: 1px solid var(--border); }
+  button.small { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+
+  /* tabs */
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 18px;
+    background: #ecebe6;
+    padding: 5px;
+    border-radius: 12px;
+  }
+  .tabs button {
+    flex: 1;
+    background: transparent;
+    color: var(--sub);
+    font-weight: 600;
+    padding: 9px 4px;
+  }
+  .tabs button.active { background: var(--card); color: var(--accent); box-shadow: var(--shadow); }
+
+  /* search / filter bar */
+  .toolbar { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .toolbar input[type="search"] {
+    flex: 1;
+    min-width: 180px;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    font-family: inherit;
+    background: var(--card);
+  }
+  .tag-filter { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  .tag-chip {
+    font-size: 12px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    color: var(--sub);
+  }
+  .tag-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* people grid */
+  .people-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 14px;
+  }
+  .person-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform .12s;
+    border: 1px solid var(--border);
+  }
+  .person-card:hover { transform: translateY(-3px); }
+  .person-card .photo {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    display: block;
+    background: var(--accent-light);
+  }
+  .person-card .no-photo {
+    width: 100%;
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 42px;
+    color: var(--accent);
+    background: var(--accent-light);
+  }
+  .person-card .info { padding: 10px 12px 12px; }
+  .person-card .name { font-weight: 700; font-size: 15px; }
+  .person-card .furigana { font-size: 10px; color: var(--sub); }
+  .person-card .aff { font-size: 12px; color: var(--sub); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .person-card .tags { margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
+  .person-card .tags span {
+    font-size: 10px;
+    background: var(--accent-light);
+    color: var(--accent);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .empty-msg { text-align: center; color: var(--sub); padding: 60px 20px; font-size: 14px; line-height: 2; }
+
+  /* modal (detail / edit) */
+  .modal-back {
+    position: fixed;
+    inset: 0;
+    background: rgba(40,40,35,.45);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    z-index: 100;
+    padding: 24px 12px;
+    overflow-y: auto;
+  }
+  .modal {
+    background: var(--bg);
+    border-radius: 18px;
+    width: 100%;
+    max-width: 620px;
+    padding: 22px;
+    margin-bottom: 40px;
+  }
+  .modal h2 { font-size: 17px; margin-bottom: 16px; color: var(--accent); }
+
+  /* detail view */
+  .detail-head { display: flex; gap: 18px; align-items: flex-start; margin-bottom: 18px; }
+  .detail-head img, .detail-head .no-photo-big {
+    width: 130px;
+    height: 130px;
+    border-radius: 16px;
+    object-fit: cover;
+    background: var(--accent-light);
+    flex-shrink: 0;
+  }
+  .detail-head .no-photo-big { display: flex; align-items: center; justify-content: center; font-size: 48px; color: var(--accent); }
+  .detail-head .name { font-size: 22px; font-weight: 700; }
+  .detail-head .furigana { font-size: 12px; color: var(--sub); }
+  .detail-head .aff { font-size: 14px; color: var(--sub); margin-top: 4px; }
+  .detail-head .tags { margin-top: 8px; display: flex; gap: 5px; flex-wrap: wrap; }
+  .detail-head .tags span { font-size: 11px; background: var(--accent-light); color: var(--accent); padding: 3px 10px; border-radius: 999px; }
+
+  .section { background: var(--card); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; border: 1px solid var(--border); }
+  .section h3 { font-size: 12px; color: var(--sub); letter-spacing: .1em; margin-bottom: 8px; }
+  .kv { display: flex; gap: 10px; padding: 4px 0; font-size: 14px; }
+  .kv .k { color: var(--sub); min-width: 90px; flex-shrink: 0; font-size: 13px; padding-top: 1px; }
+  .kv .v { white-space: pre-wrap; word-break: break-word; }
+  .episode { padding: 8px 0; border-bottom: 1px dashed var(--border); font-size: 14px; }
+  .episode:last-child { border-bottom: none; }
+  .episode .date { font-size: 11px; color: var(--accent); font-weight: 600; }
+  .episode .text { white-space: pre-wrap; margin-top: 2px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
+
+  /* edit form */
+  .form-row { margin-bottom: 12px; }
+  .form-row label { display: block; font-size: 12px; color: var(--sub); margin-bottom: 4px; }
+  .form-row input[type="text"], .form-row input[type="date"], .form-row textarea {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    font-family: inherit;
+    background: var(--card);
+  }
+  .form-row textarea { resize: vertical; min-height: 64px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  @media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } }
+
+  .photo-edit { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+  .photo-edit img, .photo-edit .placeholder {
+    width: 90px; height: 90px; border-radius: 14px; object-fit: cover;
+    background: var(--accent-light);
+  }
+  .photo-edit .placeholder { display: flex; align-items: center; justify-content: center; font-size: 34px; color: var(--accent); }
+
+  .custom-field-row, .episode-edit-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: flex-start; }
+  .custom-field-row input { flex: 1; }
+  .custom-field-row input.cf-label { flex: 0 0 32%; }
+  .episode-edit-row input[type="date"] { flex: 0 0 140px; }
+  .episode-edit-row textarea { flex: 1; min-height: 40px; }
+  .remove-x {
+    background: transparent; border: none; color: var(--danger);
+    font-size: 18px; cursor: pointer; padding: 6px 6px; line-height: 1;
+  }
+
+  /* quiz */
+  .quiz-setup, .quiz-box { background: var(--card); border-radius: var(--radius); border: 1px solid var(--border); padding: 24px; box-shadow: var(--shadow); }
+  .quiz-photo {
+    width: 220px; height: 220px; border-radius: 18px; object-fit: cover;
+    display: block; margin: 0 auto 20px; background: var(--accent-light);
+  }
+  .quiz-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 480px; margin: 0 auto; }
+  @media (max-width: 520px) { .quiz-choices { grid-template-columns: 1fr; } }
+  .quiz-choices button { padding: 14px; font-size: 15px; background: var(--accent-light); color: var(--accent); font-weight: 600; }
+  .quiz-choices button.correct { background: var(--accent); color: #fff; animation: pop .45s ease; }
+  .quiz-choices button.wrong { background: #f5dcda; color: var(--danger); }
+  .quiz-choices button.small { font-size: 13px; }
+  .quiz-choices button.tiny { font-size: 11px; }
+  .quiz-choices button .furi { display: block; font-size: 10px; font-weight: 500; opacity: .7; margin-top: 2px; }
+  .quiz-quote.small { font-size: 12.5px; }
+  .quiz-quote.tiny { font-size: 11px; }
+  @keyframes pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.13); }
+    100% { transform: scale(1); }
+  }
+  .confetti {
+    position: fixed;
+    width: 10px; height: 10px;
+    border-radius: 2px;
+    pointer-events: none;
+    z-index: 500;
+    animation: confetti-fly .9s ease-out forwards;
+  }
+  @keyframes confetti-fly {
+    0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; }
+  }
+  .quiz-progress { text-align: center; color: var(--sub); font-size: 13px; margin-bottom: 14px; }
+  .quiz-prompt { text-align: center; font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+  .quiz-quote {
+    background: var(--accent-light);
+    border-left: 4px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 14px;
+    max-width: 480px;
+    margin: 0 auto 18px;
+    white-space: pre-wrap;
+  }
+  .check-list { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+  .check-list label {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 13px; cursor: pointer;
+    background: #ecebe6; padding: 7px 12px; border-radius: 10px;
+  }
+  .check-list input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+  #personChecks { max-height: 190px; overflow-y: auto; }
+
+  .chip-list { display: flex; gap: 5px; flex-wrap: wrap; }
+  .chip-list span {
+    font-size: 12px;
+    background: var(--accent-light);
+    color: var(--accent);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  .quiz-result { text-align: center; padding: 30px 0; }
+  .quiz-result .score { font-size: 44px; font-weight: 700; color: var(--accent); margin: 12px 0; }
+  .quiz-feedback { text-align: center; margin-top: 16px; font-size: 14px; min-height: 22px; }
+
+  /* flashcard */
+  .flash-card {
+    background: var(--card); border-radius: 18px; border: 1px solid var(--border);
+    box-shadow: var(--shadow); padding: 28px; text-align: center; cursor: pointer;
+    max-width: 520px; margin: 0 auto;
+  }
+  .flash-card img { width: 180px; height: 180px; border-radius: 16px; object-fit: cover; background: var(--accent-light); }
+  .flash-card .hint { color: var(--sub); font-size: 12px; margin-top: 14px; }
+  .flash-detail { text-align: left; margin-top: 18px; }
+  .flash-nav { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
+
+  .setup-row { margin-bottom: 14px; }
+  .setup-row label { font-size: 13px; color: var(--sub); display: block; margin-bottom: 6px; }
+  select {
+    font-family: inherit; font-size: 14px; padding: 9px 12px;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--card);
+    width: 100%; max-width: 300px;
+  }
+  .setup-row input[type="number"] {
+    font-family: inherit; font-size: 14px; padding: 9px 12px;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--card);
+    width: 110px;
+  }
+
+  /* fab */
+  .fab {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 30px;
+    box-shadow: 0 4px 14px rgba(58,107,92,.4);
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+
+  /* toast */
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--ink);
+    color: #fff;
+    padding: 10px 22px;
+    border-radius: 999px;
+    font-size: 13px;
+    transition: transform .25s;
+    z-index: 200;
+    pointer-events: none;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* persistent error panel */
+  #errorPanel {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #fff;
+    border: 2px solid var(--danger);
+    border-radius: 14px;
+    padding: 18px;
+    width: calc(100% - 40px);
+    max-width: 440px;
+    z-index: 300;
+    box-shadow: 0 8px 30px rgba(0,0,0,.25);
+  }
+  #errorPanel h4 { color: var(--danger); font-size: 14px; margin-bottom: 8px; }
+  #errorPanel .err-list {
+    font-size: 13px;
+    line-height: 1.7;
+    max-height: 200px;
+    overflow-y: auto;
+    word-break: break-all;
+    user-select: text;
+    white-space: pre-wrap;
+  }
+  #errorPanel .err-close { margin-top: 12px; width: 100%; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>人覚え</h1>
+    <div class="sub">名前・顔・趣味をぜんぶ覚える <b style="color:var(--accent);">v13</b></div>
+  </div>
+  <div class="header-btns">
+    <button class="ghost small" id="btnExport">書き出し</button>
+    <button class="ghost small" id="btnImport">読み込み</button>
+    <input type="file" id="importFile" accept=".json" hidden>
+  </div>
+</header>
+
+<main>
+  <div class="tabs">
+    <button data-tab="list" class="active">一覧</button>
+    <button data-tab="quiz">クイズ</button>
+    <button data-tab="review">復習</button>
+  </div>
+
+  <!-- 一覧 -->
+  <div id="tab-list">
+    <div class="toolbar">
+      <input type="search" id="searchBox" placeholder="名前・所属・趣味・メモから検索…">
+      <button class="primary" id="btnQuickAdd">📋 貼り付けて登録</button>
+    </div>
+    <div class="tag-filter" id="tagFilter"></div>
+    <div class="people-grid" id="peopleGrid"></div>
+    <div class="empty-msg" id="emptyMsg" hidden>
+      まだ誰も登録されていません。<br>右下の「＋」ボタンから最初の一人を登録しましょう。
+    </div>
+  </div>
+
+  <!-- クイズ -->
+  <div id="tab-quiz" hidden>
+    <div id="quizArea"></div>
+  </div>
+
+  <!-- 復習（フラッシュカード） -->
+  <div id="tab-review" hidden>
+    <div id="reviewArea"></div>
+  </div>
+</main>
+
+<button class="fab" id="btnAdd" title="人を追加">＋</button>
+<div id="modalRoot"></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+
+/* ---------- IndexedDB ---------- */
+const DB_NAME = "hitooboe";
+const STORE = "people";
+let db;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: "id" });
+    req.onsuccess = () => { db = req.result; resolve(); };
+    req.onerror = () => reject(req.error);
+  });
+}
+function dbAll() {
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(STORE).objectStore(STORE).getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+function dbPut(person) {
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(STORE, "readwrite").objectStore(STORE).put(person);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+function dbDelete(id) {
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(STORE, "readwrite").objectStore(STORE).delete(id);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/* ---------- storage layer (IndexedDB → localStorage fallback) ---------- */
+const LS_KEY = "hitooboe_people";
+let storageMode = "idb"; // "idb" | "local" | "memory"
+
+async function initStorage() {
+  try {
+    await openDB();
+    return await dbAll();
+  } catch (err) {
+    storageMode = "local";
+    try {
+      localStorage.setItem("hitooboe_test", "1");
+      localStorage.removeItem("hitooboe_test");
+      return JSON.parse(localStorage.getItem(LS_KEY) || "[]");
+    } catch (err2) {
+      storageMode = "memory";
+      return [];
+    }
+  }
+}
+
+async function storePerson(p) {
+  const i = people.findIndex((x) => x.id === p.id);
+  if (i >= 0) people[i] = p; else people.push(p);
+  if (storageMode === "idb") await dbPut(p);
+  else if (storageMode === "local") localStorage.setItem(LS_KEY, JSON.stringify(people));
+}
+
+async function removePerson(id) {
+  people = people.filter((x) => x.id !== id);
+  if (storageMode === "idb") await dbDelete(id);
+  else if (storageMode === "local") localStorage.setItem(LS_KEY, JSON.stringify(people));
+}
+
+/* ---------- state ---------- */
+let people = [];
+let activeTag = null;
+let searchText = "";
+
+const $ = (sel) => document.querySelector(sel);
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(16).slice(2));
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+/* 閉じるまで消えないエラーパネル（画面中央） */
+function showError(msg) {
+  let panel = $("#errorPanel");
+  if (!panel) {
+    panel = document.createElement("div");
+    panel.id = "errorPanel";
+    panel.innerHTML = `
+      <h4>⚠ エラーが発生しました</h4>
+      <div class="err-list"></div>
+      <button type="button" class="err-close ghost">閉じる</button>`;
+    document.body.appendChild(panel);
+    panel.querySelector(".err-close").addEventListener("click", () => panel.remove());
+  }
+  const line = document.createElement("div");
+  line.textContent = "・" + msg;
+  panel.querySelector(".err-list").appendChild(line);
+}
+
+/* ---------- その他の情報の項目名（フォーマット） ---------- */
+const PRESET_LABELS = ["出身", "アルバイト", "サークル", "部活・スポーツ", "誕生日", "学部・学科", "会社", "役職", "家族", "SNS", "連絡先"];
+/* 表記ゆれ → 正式な項目名。ゆれたまま保存されるとクイズで別項目扱いになるため統一する */
+const LABEL_CANON = {
+  "出身地": "出身", "出身県": "出身", "地元": "出身",
+  "バイト": "アルバイト", "バイト先": "アルバイト", "アルバイト先": "アルバイト",
+  "部活": "部活・スポーツ", "部活動": "部活・スポーツ", "クラブ": "部活・スポーツ", "スポーツ": "部活・スポーツ",
+  "学部": "学部・学科", "学科": "学部・学科", "専攻": "学部・学科",
+  "勤め先": "会社", "勤務先": "会社", "職場": "会社",
+  "肩書き": "役職", "肩書": "役職",
+  "誕生日はいつ": "誕生日", "バースデー": "誕生日"
+};
+const canonLabel = (s) => LABEL_CANON[s] || s;
+/* 候補リスト＝定番 + 全員の登録済み項目名 */
+function allCustomLabels() {
+  const set = new Set(PRESET_LABELS);
+  people.forEach((p) => (p.customFields || []).forEach((f) => { if (f.label) set.add(f.label); }));
+  return [...set];
+}
+
+/* カンマ・読点区切りの文字列を配列へ。旧データ（文字列）も自動変換する */
+function toArr(v) {
+  if (Array.isArray(v)) return v.map((s) => String(s).trim()).filter(Boolean);
+  if (typeof v === "string") return v.split(/[,、，]/).map((s) => s.trim()).filter(Boolean);
+  return [];
+}
+function normalizePerson(p) {
+  p.hobbies = toArr(p.hobbies);
+  p.likes = toArr(p.likes);
+  p.dislikes = toArr(p.dislikes);
+  p.tags = toArr(p.tags);
+  p.customFields = (Array.isArray(p.customFields) ? p.customFields : [])
+    .map((f) => ({ label: canonLabel(String(f.label || "").trim()), value: String(f.value || "").trim() }));
+  p.episodes = Array.isArray(p.episodes) ? p.episodes : [];
+  p.quizOff = Array.isArray(p.quizOff) ? p.quizOff : [];
+  return p;
+}
+
+function blankPerson() {
+  return {
+    id: uid(),
+    name: "", furigana: "", affiliation: "",
+    metWhere: "", metWhen: "",
+    photo: null,
+    hobbies: [], likes: [], dislikes: [],
+    tags: [],
+    customFields: [],   // [{label, value}]
+    episodes: [],       // [{date, text}]
+    quizOff: [],        // クイズに出さない種類 ["name","hobbies",...]
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+}
+
+/* ---------- photo resize ---------- */
+function fileToResizedDataURL(file, maxSize = 512) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+      const w = Math.round(img.width * scale);
+      const h = Math.round(img.height * scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = w; canvas.height = h;
+      canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("画像を読み込めませんでした")); };
+    img.src = url;
+  });
+}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll(".tabs button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b === btn));
+    ["list", "quiz", "review"].forEach((t) => { $("#tab-" + t).hidden = t !== btn.dataset.tab; });
+    if (btn.dataset.tab === "quiz") renderQuizSetup();
+    if (btn.dataset.tab === "review") renderReviewSetup();
+  });
+});
+
+/* ---------- list rendering ---------- */
+function allTags() {
+  const set = new Set();
+  people.forEach((p) => (p.tags || []).forEach((t) => set.add(t)));
+  return [...set].sort();
+}
+
+function filteredPeople() {
+  const q = searchText.trim().toLowerCase();
+  return people
+    .filter((p) => !activeTag || (p.tags || []).includes(activeTag))
+    .filter((p) => {
+      if (!q) return true;
+      const hay = [
+        p.name, p.furigana, p.affiliation, p.metWhere,
+        (p.hobbies || []).join(" "), (p.likes || []).join(" "), (p.dislikes || []).join(" "),
+        (p.tags || []).join(" "),
+        (p.customFields || []).map((f) => f.label + " " + f.value).join(" "),
+        (p.episodes || []).map((e) => e.text).join(" ")
+      ].join(" ").toLowerCase();
+      return hay.includes(q);
+    })
+    .sort((a, b) => (a.furigana || a.name).localeCompare(b.furigana || b.name, "ja"));
+}
+
+function renderList() {
+  const tagBar = $("#tagFilter");
+  const tags = allTags();
+  tagBar.innerHTML = tags.length
+    ? [`<span class="tag-chip ${activeTag === null ? "active" : ""}" data-tag="">すべて</span>`]
+        .concat(tags.map((t) =>
+          `<span class="tag-chip ${activeTag === t ? "active" : ""}" data-tag="${esc(t)}">${esc(t)}</span>`))
+        .join("")
+    : "";
+  tagBar.querySelectorAll(".tag-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      activeTag = chip.dataset.tag || null;
+      renderList();
+    });
+  });
+
+  const list = filteredPeople();
+  const grid = $("#peopleGrid");
+  grid.innerHTML = list.map((p) => `
+    <div class="person-card" data-id="${p.id}">
+      ${p.photo
+        ? `<img class="photo" src="${p.photo}" alt="">`
+        : `<div class="no-photo">👤</div>`}
+      <div class="info">
+        <div class="name">${esc(p.name) || "(名前なし)"}</div>
+        ${p.furigana ? `<div class="furigana">${esc(p.furigana)}</div>` : ""}
+        ${p.affiliation ? `<div class="aff">${esc(p.affiliation)}</div>` : ""}
+        ${(p.tags || []).length ? `<div class="tags">${p.tags.map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}
+      </div>
+    </div>`).join("");
+  grid.querySelectorAll(".person-card").forEach((card) => {
+    card.addEventListener("click", () => showDetail(card.dataset.id));
+  });
+
+  $("#emptyMsg").hidden = people.length > 0;
+}
+
+$("#searchBox").addEventListener("input", (e) => { searchText = e.target.value; renderList(); });
+
+/* ---------- detail modal ---------- */
+function closeModal() { $("#modalRoot").innerHTML = ""; }
+
+function modalShell(innerHTML) {
+  $("#modalRoot").innerHTML = `<div class="modal-back"><div class="modal">${innerHTML}</div></div>`;
+  $(".modal-back").addEventListener("click", (e) => { if (e.target === e.currentTarget) closeModal(); });
+}
+
+function detailSectionsHTML(p) {
+  const kv = (k, v) => v ? `<div class="kv"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>` : "";
+  let html = "";
+
+  const basic = kv("所属", p.affiliation) + kv("出会った場所", p.metWhere) + kv("出会った日", p.metWhen);
+  if (basic) html += `<div class="section"><h3>基本情報</h3>${basic}</div>`;
+
+  const chips = (k, arr) => (arr && arr.length)
+    ? `<div class="kv"><div class="k">${esc(k)}</div><div class="v"><div class="chip-list">${arr.map((v) => `<span>${esc(v)}</span>`).join("")}</div></div></div>`
+    : "";
+  const pref = chips("趣味", p.hobbies) + chips("好きなもの", p.likes) + chips("苦手なもの", p.dislikes);
+  if (pref) html += `<div class="section"><h3>趣味・嗜好</h3>${pref}</div>`;
+
+  if ((p.customFields || []).some((f) => f.label || f.value)) {
+    html += `<div class="section"><h3>その他の情報</h3>${
+      p.customFields.map((f) => kv(f.label, f.value)).join("")}</div>`;
+  }
+
+  if ((p.episodes || []).length) {
+    const eps = [...p.episodes].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    html += `<div class="section"><h3>メモ・エピソード</h3>${
+      eps.map((e) => `<div class="episode">${e.date ? `<div class="date">${esc(e.date)}</div>` : ""}<div class="text">${esc(e.text)}</div></div>`).join("")}</div>`;
+  }
+  return html;
+}
+
+function showDetail(id) {
+  const p = people.find((x) => x.id === id);
+  if (!p) return;
+  modalShell(`
+    <div class="detail-head">
+      ${p.photo ? `<img src="${p.photo}" alt="">` : `<div class="no-photo-big">👤</div>`}
+      <div>
+        <div class="name">${esc(p.name) || "(名前なし)"}</div>
+        ${p.furigana ? `<div class="furigana">${esc(p.furigana)}</div>` : ""}
+        ${p.affiliation ? `<div class="aff">${esc(p.affiliation)}</div>` : ""}
+        ${(p.tags || []).length ? `<div class="tags">${p.tags.map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}
+      </div>
+    </div>
+    ${detailSectionsHTML(p)}
+    <div class="modal-actions">
+      <button class="danger" id="dDelete">削除</button>
+      <button class="ghost" id="dClose">閉じる</button>
+      <button class="primary" id="dEdit">編集</button>
+    </div>
+  `);
+  $("#dClose").addEventListener("click", closeModal);
+  $("#dEdit").addEventListener("click", () => showEdit(id));
+  const delBtn = $("#dDelete");
+  delBtn.addEventListener("click", async () => {
+    if (!delBtn.dataset.armed) {
+      delBtn.dataset.armed = "1";
+      delBtn.textContent = "本当に削除する";
+      delBtn.style.background = "var(--danger)";
+      delBtn.style.color = "#fff";
+      setTimeout(() => {
+        if (!document.body.contains(delBtn)) return;
+        delete delBtn.dataset.armed;
+        delBtn.textContent = "削除";
+        delBtn.style.background = "";
+        delBtn.style.color = "";
+      }, 3000);
+      return;
+    }
+    try {
+      await removePerson(id);
+    } catch (err) {
+      showError("削除に失敗しました: " + (err && err.message ? err.message : err));
+      return;
+    }
+    closeModal();
+    renderList();
+    toast("削除しました");
+  });
+}
+
+/* ---------- edit modal ---------- */
+function customFieldRowHTML(f = { label: "", value: "" }) {
+  return `<div class="custom-field-row">
+    <input type="text" class="cf-label" list="labelOptions" placeholder="項目名を選択か入力" value="${esc(f.label)}">
+    <input type="text" class="cf-value" placeholder="内容" value="${esc(f.value)}">
+    <button type="button" class="remove-x" title="削除">×</button>
+  </div>`;
+}
+function episodeRowHTML(e = { date: "", text: "" }) {
+  return `<div class="episode-edit-row">
+    <input type="date" class="ep-date" value="${esc(e.date)}">
+    <textarea class="ep-text" placeholder="話したこと、印象に残ったことなど">${esc(e.text)}</textarea>
+    <button type="button" class="remove-x" title="削除">×</button>
+  </div>`;
+}
+
+/* ---------- 貼り付けテキストの自動仕分け ---------- */
+function normalizeDateStr(s) {
+  let m = s.match(/(\d{4})[\/\-年.](\d{1,2})[\/\-月.]?(\d{1,2})?/);
+  if (m) return `${m[1]}-${String(m[2]).padStart(2, "0")}-${String(m[3] || 1).padStart(2, "0")}`;
+  m = s.match(/(\d{1,2})月(\d{1,2})日/);
+  if (m) return `${new Date().getFullYear()}-${String(m[1]).padStart(2, "0")}-${String(m[2]).padStart(2, "0")}`;
+  return "";
+}
+
+const QUICK_TEMPLATE = `名前: 山田太郎
+ふりがな: やまだたろう
+所属: 株式会社◯◯ 営業部
+タグ: 取引先, ゴルフ仲間
+出会った場所: 異業種交流会
+出会った日: 2026-07-09
+趣味: ゴルフ, 釣り
+好き: 日本酒, ラーメン
+苦手: 納豆
+誕生日: 5月2日
+メモ: 息子さんが野球をやっている`;
+
+function parseQuickText(text) {
+  const p = blankPerson();
+  const today = new Date().toISOString().slice(0, 10);
+  const proseLines = [];
+
+  const labelHandlers = [
+    [/^(名前|氏名)$/, (v) => { p.name = v; }],
+    [/^(ふりがな|フリガナ|よみ|読み)$/, (v) => { p.furigana = v; }],
+    [/^(所属|会社|勤務先|学校|部署)$/, (v) => { p.affiliation = v; }],
+    [/^タグ$/, (v) => { p.tags = toArr(v); }],
+    [/^(場所|出会った場所)$/, (v) => { p.metWhere = v; }],
+    [/^(日付|出会った日)$/, (v) => {
+      const d = normalizeDateStr(v);
+      if (d) p.metWhen = d; else p.customFields.push({ label: "出会った日", value: v });
+    }],
+    [/^趣味$/, (v) => { p.hobbies.push(...toArr(v)); }],
+    [/^(好き|好きなもの|好物)$/, (v) => { p.likes.push(...toArr(v)); }],
+    [/^(苦手|苦手なもの|嫌い|嫌いなもの)$/, (v) => { p.dislikes.push(...toArr(v)); }],
+    [/^(メモ|エピソード)$/, (v) => { p.episodes.push({ date: today, text: v }); }],
+    // よく使う項目名は表記ゆれを吸収して「その他の情報」へ
+    [/^出身(地)?$/, (v) => { p.customFields.push({ label: "出身", value: v }); }],
+    [/^(バイト|アルバイト|バイト先|アルバイト先)$/, (v) => { p.customFields.push({ label: "アルバイト", value: v }); }],
+    [/^サークル$/, (v) => { p.customFields.push({ label: "サークル", value: v }); }],
+    [/^(部活(動)?|スポーツ)$/, (v) => { p.customFields.push({ label: "部活・スポーツ", value: v }); }]
+  ];
+
+  text.split(/\r?\n/).forEach((raw) => {
+    const line = raw.trim();
+    if (!line) return;
+    const m = line.match(/^(.{1,12}?)\s*[:：]\s*(.+)$/);
+    if (m) {
+      const label = m[1].trim();
+      const value = m[2].trim();
+      const handler = labelHandlers.find(([re]) => re.test(label));
+      if (handler) handler[1](value);
+      else p.customFields.push({ label: canonLabel(label), value });  // 未知の項目名 → その他の情報（表記ゆれは統一）
+      return;
+    }
+    proseLines.push(line);
+  });
+
+  // 自由文からのざっくり抽出（結果は上書きせず追加のみ）
+  // 「〜らしい」「〜だそう」などの伝聞語尾を落とす
+  const stripHearsay = (s) => s.replace(/(らしい|だそう(?:だ|です)?|そうだ|みたい(?:だ|です)?|とのこと|なんだって|など|等)$/, "").trim();
+
+  proseLines.forEach((line) => {
+    if (!p.name) {
+      // 助詞を含まない漢字・カタカナ・英字のかたまり＋敬称、を名前とみなす
+      const nm = line.match(/([一-龠々ァ-ヶーA-Za-z]{1,8}(?:[ 　][一-龠々ァ-ヶーA-Za-z]{1,8})?)(?:さん|くん|君|ちゃん|氏|様|さま|先生)/)
+        // 「高橋ゆいちゃん」のような 漢字姓＋ひらがな名 も試す
+        || line.match(/([一-龠々]{1,4}[ぁ-ん]{1,4})(?:さん|くん|君|ちゃん)/);
+      if (nm) p.name = nm[1];
+    }
+    // 「◯◯さんは〜が好き」の主語部分（〜は）は切り落とす
+    const dropSubject = (s) => s.includes("は") ? s.slice(s.lastIndexOf("は") + 1) : s;
+    const hb = line.match(/趣味は([^。\n]+)/);
+    if (hb) p.hobbies.push(...hb[1].split(/[,、，]|と/).map((s) => stripHearsay(s)).filter(Boolean));
+    for (const lk of line.matchAll(/([^。、，,\s]{1,20})が好き/g)) p.likes.push(stripHearsay(dropSubject(lk[1])));
+    for (const dk of line.matchAll(/([^。、，,\s]{1,20})が(?:苦手|嫌い)/g)) p.dislikes.push(stripHearsay(dropSubject(dk[1])));
+
+    // 出身・アルバイト・サークル・部活の抽出（同じ項目名は最初の1件だけ）
+    const pushCustom = (label, value) => {
+      const v = stripHearsay(dropSubject(String(value).trim()));
+      if (v && !p.customFields.some((f) => f.label === label)) p.customFields.push({ label, value: v });
+    };
+    let m;
+    if ((m = line.match(/出身は([^。、\n]+)/) || line.match(/([^。、，,\s]{1,10})出身/))) pushCustom("出身", m[1]);
+    if ((m = line.match(/(?:バイト|アルバイト)(?:先)?は([^。、\n]+)/) || line.match(/([^。、，,\s]{1,15})で(?:バイト|アルバイト)/))) pushCustom("アルバイト", m[1]);
+    if ((m = line.match(/サークルは([^。、\n]+)/) || line.match(/([^。、，,\s]{1,15})サークル(?:に(?:入って|所属)|の)?/))) pushCustom("サークル", m[1]);
+    if ((m = line.match(/部活は([^。、\n]+)/) || line.match(/([^。、，,\s]{1,10})部(?:に(?:入って|所属)|で活動)/))) pushCustom("部活・スポーツ", m[1]);
+  });
+
+  // 自由文は元の文章のままメモにも残す（仕分けの取りこぼし防止）
+  if (proseLines.length) p.episodes.push({ date: today, text: proseLines.join("\n") });
+
+  p.hobbies = [...new Set(p.hobbies)];
+  p.likes = [...new Set(p.likes)];
+  p.dislikes = [...new Set(p.dislikes)];
+  return p;
+}
+
+function showQuickAdd() {
+  modalShell(`
+    <h2>📋 貼り付けて登録</h2>
+    <p style="font-size:13px;color:var(--sub);margin-bottom:12px;">
+      メモや文章を貼り付けると、自動で項目に仕分けます。仕分け結果は登録フォームで確認・修正してから保存できます。<br>
+      「誕生日: 5月2日」のような<b>独自の項目名は「その他の情報」</b>に入ります。
+    </p>
+    <div class="form-row">
+      <textarea id="quickText" style="min-height:180px;" placeholder="ここに貼り付け&#10;&#10;例）&#10;名前: 山田太郎&#10;趣味: ゴルフ, 釣り&#10;メモ: 息子さんが野球をやっている&#10;&#10;普通の文章でもある程度は仕分けできます"></textarea>
+    </div>
+    <details style="margin-bottom:14px;">
+      <summary style="font-size:13px;color:var(--accent);cursor:pointer;">テンプレを見る・コピーする（AIに「この形式にして」と頼む用にも）</summary>
+      <pre id="quickTemplate" style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;font-size:12px;line-height:1.8;margin:10px 0;white-space:pre-wrap;">${esc(QUICK_TEMPLATE)}</pre>
+      <button type="button" class="ghost small" id="btnCopyTemplate">テンプレをコピー</button>
+    </details>
+    <div class="modal-actions">
+      <button class="ghost" id="qCancel">キャンセル</button>
+      <button class="primary" id="qParse">仕分けて確認</button>
+    </div>
+  `);
+  $("#qCancel").addEventListener("click", closeModal);
+  $("#btnCopyTemplate").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(QUICK_TEMPLATE);
+      toast("テンプレをコピーしました");
+    } catch (err) {
+      const r = document.createRange();
+      r.selectNodeContents($("#quickTemplate"));
+      const sel = getSelection();
+      sel.removeAllRanges(); sel.addRange(r);
+      toast("コピーできない環境です。選択したのでCtrl+Cでコピーしてください");
+    }
+  });
+  $("#qParse").addEventListener("click", () => {
+    const text = $("#quickText").value.trim();
+    if (!text) { toast("文章を貼り付けてください"); return; }
+    showEdit(null, parseQuickText(text));
+  });
+}
+
+$("#btnQuickAdd").addEventListener("click", showQuickAdd);
+
+function showEdit(id, draft) {
+  const isNew = !id;
+  const p = draft ? draft : (isNew ? blankPerson() : structuredClone(people.find((x) => x.id === id)));
+  let photo = p.photo;
+
+  modalShell(`
+    <h2>${isNew ? "新しい人を登録" : "情報を編集"}</h2>
+    <div class="photo-edit">
+      <span id="photoPreview">${photo ? `<img src="${photo}" alt="">` : `<div class="placeholder">👤</div>`}</span>
+      <div>
+        <button type="button" id="btnPhoto">写真を選ぶ</button>
+        <button type="button" class="ghost small" id="btnPhotoClear" ${photo ? "" : "hidden"}>写真を外す</button>
+        <input type="file" id="photoFile" accept="image/*" hidden>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>名前 *</label><input type="text" id="fName" value="${esc(p.name)}"></div>
+      <div class="form-row"><label>ふりがな</label><input type="text" id="fFurigana" value="${esc(p.furigana)}"></div>
+      <div class="form-row"><label>所属（会社・学校・部署など）</label><input type="text" id="fAff" value="${esc(p.affiliation)}"></div>
+      <div class="form-row"><label>タグ（カンマ区切り 例: 取引先,ゴルフ）</label><input type="text" id="fTags" value="${esc((p.tags || []).join(", "))}"></div>
+      <div class="form-row"><label>出会った場所</label><input type="text" id="fMetWhere" value="${esc(p.metWhere)}"></div>
+      <div class="form-row"><label>出会った日</label><input type="date" id="fMetWhen" value="${esc(p.metWhen)}"></div>
+    </div>
+    <div class="form-row"><label>趣味（カンマ区切りで複数OK 例: ゴルフ, 釣り）</label><input type="text" id="fHobbies" value="${esc((p.hobbies || []).join(", "))}"></div>
+    <div class="form-grid">
+      <div class="form-row"><label>好きなもの（複数OK）</label><input type="text" id="fLikes" value="${esc((p.likes || []).join(", "))}"></div>
+      <div class="form-row"><label>苦手なもの（複数OK）</label><input type="text" id="fDislikes" value="${esc((p.dislikes || []).join(", "))}"></div>
+    </div>
+
+    <div class="section">
+      <h3>その他の情報（項目名は候補から選ぶか自由入力）</h3>
+      <datalist id="labelOptions">${allCustomLabels().map((l) => `<option value="${esc(l)}">`).join("")}</datalist>
+      <div id="cfList">${(p.customFields || []).map(customFieldRowHTML).join("")}</div>
+      <button type="button" class="ghost small" id="btnAddCf">＋ 項目を追加</button>
+    </div>
+
+    <div class="section">
+      <h3>メモ・エピソード</h3>
+      <div id="epList">${(p.episodes || []).map(episodeRowHTML).join("")}</div>
+      <button type="button" class="ghost small" id="btnAddEp">＋ メモを追加</button>
+    </div>
+
+    <div class="section">
+      <h3>クイズに出す内容（この人だけの設定）</h3>
+      <div class="check-list">
+        ${QUIZ_KIND_DEFS.map(([k, l]) => `<label><input type="checkbox" class="pq-check" value="${k}" ${(p.quizOff || []).includes(k) ? "" : "checked"}> ${l}</label>`).join("")}
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="ghost" id="eCancel">キャンセル</button>
+      <button class="primary" id="eSave">保存</button>
+    </div>
+  `);
+
+  const wireRemove = (root) => {
+    root.querySelectorAll(".remove-x").forEach((b) => {
+      b.onclick = () => b.parentElement.remove();
+    });
+  };
+  wireRemove($("#cfList"));
+  wireRemove($("#epList"));
+
+  $("#btnAddCf").addEventListener("click", () => {
+    $("#cfList").insertAdjacentHTML("beforeend", customFieldRowHTML());
+    wireRemove($("#cfList"));
+  });
+  $("#btnAddEp").addEventListener("click", () => {
+    $("#epList").insertAdjacentHTML("beforeend", episodeRowHTML({ date: new Date().toISOString().slice(0, 10), text: "" }));
+    wireRemove($("#epList"));
+  });
+
+  $("#btnPhoto").addEventListener("click", () => $("#photoFile").click());
+  $("#photoFile").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      photo = await fileToResizedDataURL(file);
+      $("#photoPreview").innerHTML = `<img src="${photo}" alt="">`;
+      $("#btnPhotoClear").hidden = false;
+    } catch (err) {
+      showError(err.message);
+    }
+  });
+  $("#btnPhotoClear").addEventListener("click", () => {
+    photo = null;
+    $("#photoPreview").innerHTML = `<div class="placeholder">👤</div>`;
+    $("#btnPhotoClear").hidden = true;
+  });
+
+  $("#eCancel").addEventListener("click", () => isNew ? closeModal() : showDetail(id));
+  $("#eSave").addEventListener("click", async () => {
+    p.name = $("#fName").value.trim();
+    p.furigana = $("#fFurigana").value.trim();
+    p.affiliation = $("#fAff").value.trim();
+    p.tags = toArr($("#fTags").value);
+    p.metWhere = $("#fMetWhere").value.trim();
+    p.metWhen = $("#fMetWhen").value;
+    p.hobbies = toArr($("#fHobbies").value);
+    p.likes = toArr($("#fLikes").value);
+    p.dislikes = toArr($("#fDislikes").value);
+    p.photo = photo;
+    p.customFields = [...$("#cfList").querySelectorAll(".custom-field-row")].map((row) => ({
+      label: canonLabel(row.querySelector(".cf-label").value.trim()),
+      value: row.querySelector(".cf-value").value.trim()
+    })).filter((f) => f.label || f.value);
+    p.episodes = [...$("#epList").querySelectorAll(".episode-edit-row")].map((row) => ({
+      date: row.querySelector(".ep-date").value,
+      text: row.querySelector(".ep-text").value.trim()
+    })).filter((e) => e.text);
+    p.quizOff = [...document.querySelectorAll(".pq-check")].filter((c) => !c.checked).map((c) => c.value);
+    p.updatedAt = Date.now();
+
+    const hasContent = p.name || p.photo || p.furigana || p.affiliation || p.metWhere || p.metWhen ||
+      p.hobbies.length || p.likes.length || p.dislikes.length || p.tags.length || p.customFields.length || p.episodes.length;
+    if (!hasContent) { toast("どれか1つは入力してください"); return; }
+
+    try {
+      await storePerson(p);
+    } catch (err) {
+      showError("保存に失敗しました: " + (err && err.message ? err.message : err));
+      return;
+    }
+    closeModal();
+    renderList();
+    toast(isNew ? "登録しました" : "保存しました");
+  });
+}
+
+$("#btnAdd").addEventListener("click", () => showEdit(null));
+
+/* ---------- quiz ---------- */
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function tagSelectHTML(id) {
+  const tags = allTags();
+  return `<select id="${id}">
+    <option value="">すべての人</option>
+    ${tags.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("")}
+  </select>`;
+}
+
+const QUIZ_KIND_DEFS = [
+  ["name", "名前（顔写真から）"], ["hobbies", "趣味"], ["likes", "好きなもの"],
+  ["dislikes", "苦手なもの"], ["episodes", "エピソード"], ["custom", "その他の情報（出身・バイトなど）"]
+];
+
+/* 登録内容から出題できる問題を全部つくる
+   kinds: 出題する種類のSet（例 new Set(["name","hobbies"])）。省略時は全種類
+   limit: 問題数の上限（省略時は10）。Infinityで全問
+   各人の quizOff に入っている種類は、その人については出題しない */
+function buildQuestions(pool, kinds, limit) {
+  const qs = [];
+  const on = (k) => !kinds || kinds.has(k);
+  const offP = (p, k) => (p.quizOff || []).includes(k);
+  // 名前 → 読み仮名 の対応表（名前が選択肢になる問題でふりがなを添えるため）
+  const furiOf = {};
+  pool.forEach((p) => { if (p.name && p.furigana) furiOf[p.name] = p.furigana; });
+  const nameWithFuri = (p) => `${p.name}${p.furigana ? `（${p.furigana}）` : ""}`;
+
+  // 顔写真 → 名前
+  if (on("name")) pool.filter((p) => p.photo && p.name && !offP(p, "name")).forEach((p) => {
+    const wrongs = shuffle(pool.filter((x) => x.id !== p.id && x.name && x.name !== p.name))
+      .slice(0, 3).map((x) => x.name);
+    if (wrongs.length) qs.push({
+      personId: p.id, prompt: "この人の名前は？", photo: p.photo,
+      correct: p.name, wrongs, furi: furiOf,
+      explain: `正解は「${nameWithFuri(p)}」${p.affiliation ? `・${p.affiliation}` : ""}`
+    });
+  });
+
+  // 趣味・好きなもの・苦手なもの
+  [["hobbies", "趣味"], ["likes", "好きなもの"], ["dislikes", "苦手なもの"]].forEach(([key, label]) => {
+    if (!on(key)) return;
+    const allValues = [...new Set(pool.flatMap((p) => p[key] || []))];
+    pool.forEach((p) => {
+      const own = p[key] || [];
+      if (!own.length || !p.name || offP(p, key)) return;
+      // 正解は登録されている値ぜんぶ
+      const correct = own.join("、");
+      // 不正解候補は他の人の組み合わせ。ただし正解の一部だけの選択肢（全部正しいのに不正解になる）は除く
+      const otherSets = [...new Set(pool
+        .filter((x) => x.id !== p.id && (x[key] || []).length)
+        .map((x) => x[key].join("、")))]
+        .filter((s) => s !== correct && !s.split("、").every((v) => own.includes(v)));
+      const singles = allValues.filter((v) => !own.includes(v) && !otherSets.includes(v));
+      const wrongs = shuffle(otherSets).slice(0, 3);
+      for (const s of shuffle(singles)) { if (wrongs.length >= 3) break; wrongs.push(s); }
+      if (wrongs.length) qs.push({
+        personId: p.id, prompt: `${p.name}さんの${label}は？`, photo: p.photo,
+        correct, wrongs,
+        explain: `${nameWithFuri(p)}さんの${label}：${correct}`
+      });
+    });
+  });
+
+  // エピソード → 誰との話？
+  if (on("episodes")) pool.filter((p) => p.name && !offP(p, "episodes")).forEach((p) => {
+    (p.episodes || []).forEach((e) => {
+      if (!e.text) return;
+      const wrongs = shuffle(pool.filter((x) => x.id !== p.id && x.name && x.name !== p.name))
+        .slice(0, 3).map((x) => x.name);
+      if (wrongs.length) qs.push({
+        personId: p.id, prompt: "このエピソードは誰との話？", quote: e.text, photo: p.photo,
+        correct: p.name, wrongs, furi: furiOf,
+        explain: `${nameWithFuri(p)}さん${e.date ? `（${e.date}）` : ""}とのエピソード`
+      });
+    });
+  });
+
+  // その他の情報（出身・アルバイトなど）。同じ項目名を持つ他の人の値がダミー選択肢になる
+  if (on("custom")) {
+    const byLabel = {};
+    pool.forEach((p) => (p.customFields || []).forEach((f) => {
+      if (!f.label || !f.value) return;
+      (byLabel[f.label] = byLabel[f.label] || []).push({ pid: p.id, value: f.value });
+    }));
+    pool.forEach((p) => {
+      if (!p.name || offP(p, "custom")) return;
+      // この人の項目名ごとの値（複数あればまとめて正解にする）
+      const mine = {};
+      (p.customFields || []).forEach((f) => {
+        if (!f.label || !f.value) return;
+        (mine[f.label] = mine[f.label] || []).push(f.value);
+      });
+      Object.entries(mine).forEach(([label, own]) => {
+        const correct = own.join("、");
+        const wrongs = shuffle([...new Set((byLabel[label] || [])
+          .filter((e) => e.pid !== p.id)
+          .map((e) => e.value))]
+          .filter((v) => !own.includes(v))).slice(0, 3);
+        if (wrongs.length) qs.push({
+          personId: p.id, prompt: `${p.name}さんの${label}は？`, photo: p.photo,
+          correct, wrongs,
+          explain: `${nameWithFuri(p)}さんの${label}：${correct}`
+        });
+      });
+    });
+  }
+
+  return shuffle(qs).slice(0, limit || 10);
+}
+
+/* 正解時の紙吹雪 */
+function celebrate(x, y, n = 24) {
+  const colors = ["#3a6b5c", "#e8b04b", "#b5514c", "#5b8db8", "#8a68a8", "#d98f3e"];
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement("div");
+    el.className = "confetti";
+    el.style.left = x + "px";
+    el.style.top = y + "px";
+    el.style.background = colors[i % colors.length];
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 60 + Math.random() * 130;
+    el.style.setProperty("--dx", Math.cos(ang) * dist + "px");
+    el.style.setProperty("--dy", (Math.sin(ang) * dist - 90) + "px");
+    el.style.setProperty("--rot", (Math.random() * 720 - 360) + "deg");
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 950);
+  }
+}
+
+/* 間違えた問題の記録（写真は重いので人IDだけ持ち、表示時に引き直す） */
+const WRONG_KEY = "hitooboe_wrong";
+function loadWrong() {
+  try { return JSON.parse(localStorage.getItem(WRONG_KEY) || "[]"); } catch (e) { return []; }
+}
+function saveWrong(list) {
+  try { localStorage.setItem(WRONG_KEY, JSON.stringify(list)); } catch (e) {}
+}
+const wrongKey = (q) => q.prompt + "|" + q.correct;
+function recordWrong(q) {
+  const list = loadWrong();
+  if (list.some((w) => wrongKey(w) === wrongKey(q))) return;
+  const { photo, ...rest } = q;
+  list.push({ ...rest, missedAt: Date.now() });
+  saveWrong(list);
+}
+function clearWrong(q) {
+  saveWrong(loadWrong().filter((w) => wrongKey(w) !== wrongKey(q)));
+}
+
+function startRedo() {
+  const qs = shuffle(loadWrong().map((w) => ({
+    ...w,
+    photo: (people.find((p) => p.id === w.personId) || {}).photo || null
+  })));
+  if (!qs.length) { toast("解き直す問題はありません"); renderQuizSetup(); return; }
+  runQuiz(qs, startRedo);
+}
+
+function renderQuizSetup() {
+  const area = $("#quizArea");
+  if (people.length < 2) {
+    area.innerHTML = `<div class="empty-msg">クイズには2人以上の登録が必要です。<br>（現在 ${people.length} 人）</div>`;
+    return;
+  }
+  const kindDefs = QUIZ_KIND_DEFS;
+  area.innerHTML = `
+    <div class="quiz-setup">
+      <h2 style="font-size:17px;color:var(--accent);margin-bottom:14px;">おぼえたかクイズ</h2>
+      <p style="font-size:13px;color:var(--sub);margin-bottom:16px;">
+        チェックした内容・人の中からランダムに出題します。間違えた問題は自動で記録され、あとから解き直せます。
+      </p>
+      ${loadWrong().length ? `<div class="setup-row"><button class="ghost" id="btnRedo">🔁 間違えた問題を解き直す（${loadWrong().length}問）</button></div>` : ""}
+      <div class="setup-row"><label>出題範囲（タグで絞る）</label>${tagSelectHTML("quizTag")}</div>
+      <div class="setup-row"><label>出題する内容</label>
+        <div class="check-list">
+          ${kindDefs.map(([k, l]) => `<label><input type="checkbox" class="kind-check" value="${k}" checked> ${l}</label>`).join("")}
+        </div>
+      </div>
+      <div class="setup-row"><label>出題する人</label>
+        <div class="check-list" id="personChecks"></div>
+      </div>
+      <div class="setup-row">
+        <label>問題数（いまの選択で作れる問題: <b id="qAvail" style="color:var(--accent);">-</b> 問）</label>
+        <input type="number" id="quizNum" min="1" max="999" value="10">
+      </div>
+      <button class="primary" id="btnStartQuiz">クイズを始める</button>
+    </div>`;
+
+  const currentSelection = () => {
+    const kinds = new Set([...document.querySelectorAll(".kind-check:checked")].map((c) => c.value));
+    const ids = new Set([...document.querySelectorAll(".person-check:checked")].map((c) => c.value));
+    return { kinds, pool: people.filter((p) => ids.has(p.id)) };
+  };
+  const updateAvail = () => {
+    const { kinds, pool } = currentSelection();
+    $("#qAvail").textContent = buildQuestions(pool, kinds, Infinity).length;
+  };
+  const renderPersonChecks = () => {
+    const tag = $("#quizTag").value;
+    const list = people.filter((p) => !tag || (p.tags || []).includes(tag));
+    $("#personChecks").innerHTML = list.length
+      ? list.map((p) => `<label><input type="checkbox" class="person-check" value="${p.id}" checked> ${esc(p.name || "(名前なし)")}</label>`).join("")
+      : `<span style="font-size:13px;color:var(--sub);">このタグの人はいません</span>`;
+    updateAvail();
+  };
+  renderPersonChecks();
+  $("#quizTag").addEventListener("change", renderPersonChecks);
+  const redoBtn = $("#btnRedo");
+  if (redoBtn) redoBtn.addEventListener("click", startRedo);
+  area.querySelector(".quiz-setup").addEventListener("change", (e) => {
+    if (e.target.classList.contains("kind-check") || e.target.classList.contains("person-check")) updateAvail();
+  });
+
+  $("#btnStartQuiz").addEventListener("click", () => {
+    const { kinds, pool } = currentSelection();
+    const num = Math.max(1, parseInt($("#quizNum").value, 10) || 10);
+    if (kinds.size === 0) { toast("出題する内容を1つ以上チェックしてください"); return; }
+    if (pool.length < 2) { toast("出題する人を2人以上チェックしてください"); return; }
+    const avail = buildQuestions(pool, kinds, Infinity).length;
+    if (avail === 0) {
+      toast("この組み合わせでは問題を作れません（内容のチェックを増やすか、情報を登録してください）");
+      return;
+    }
+    if (num > avail) toast(`作れる問題が ${avail} 問なので ${avail} 問で始めます`);
+    startQuiz(pool, kinds, Math.min(num, avail));
+  });
+}
+
+function startQuiz(pool, kinds, limit) {
+  runQuiz(buildQuestions(pool, kinds, limit), () => startQuiz(pool, kinds, limit));
+}
+
+/* 文字数に応じて縮小クラスを返す */
+const fitClass = (t, s = 18, tiny = 40) => t.length > tiny ? "tiny" : t.length > s ? "small" : "";
+
+function runQuiz(questions, onRetry) {
+  let index = 0;
+  let score = 0;
+
+  function next() {
+    if (index >= questions.length) {
+      const perfect = score === questions.length;
+      $("#quizArea").innerHTML = `
+        <div class="quiz-box quiz-result">
+          <div style="font-size:15px;color:var(--sub);">結果</div>
+          <div class="score">${score} / ${questions.length}</div>
+          <div style="color:var(--sub);font-size:14px;">${perfect ? "全問正解！完璧です 🎉" : score >= questions.length * 0.7 ? "いい調子！あと少し。" : "繰り返せば必ず覚えられます。"}</div>
+          ${!perfect && loadWrong().length ? `<div style="color:var(--sub);font-size:12px;margin-top:8px;">間違えた問題は記録済み。設定画面の「解き直す」からいつでも復習できます。</div>` : ""}
+          <div style="margin-top:22px;display:flex;gap:10px;justify-content:center;">
+            <button class="primary" id="btnRetry">もう一回</button>
+            <button class="ghost" id="btnQuizBack">戻る</button>
+          </div>
+        </div>`;
+      if (perfect) {
+        celebrate(innerWidth / 2, innerHeight / 3, 60);
+        setTimeout(() => celebrate(innerWidth / 3, innerHeight / 2, 40), 250);
+        setTimeout(() => celebrate(innerWidth * 2 / 3, innerHeight / 2, 40), 500);
+      }
+      $("#btnRetry").addEventListener("click", onRetry);
+      $("#btnQuizBack").addEventListener("click", renderQuizSetup);
+      return;
+    }
+    const q = questions[index];
+    const choices = shuffle([{ text: q.correct, ok: true }, ...q.wrongs.map((t) => ({ text: t, ok: false }))]);
+
+    $("#quizArea").innerHTML = `
+      <div class="quiz-box">
+        <div class="quiz-progress">${index + 1} / ${questions.length} 問目　正解 ${score}</div>
+        <div class="quiz-prompt">${esc(q.prompt)}</div>
+        ${q.photo ? `<img class="quiz-photo" src="${q.photo}" alt="">` : ""}
+        ${q.quote ? `<div class="quiz-quote ${fitClass(q.quote, 80, 160)}">${esc(q.quote)}</div>` : ""}
+        <div class="quiz-choices">
+          ${choices.map((c, i) => `<button data-i="${i}" class="${fitClass(c.text)}">${esc(c.text)}${q.furi && q.furi[c.text] ? `<span class="furi">${esc(q.furi[c.text])}</span>` : ""}</button>`).join("")}
+        </div>
+        <div class="quiz-feedback" id="quizFeedback"></div>
+      </div>`;
+
+    let answered = false;
+    document.querySelectorAll(".quiz-choices button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (answered) return;
+        answered = true;
+        const ok = choices[+btn.dataset.i].ok;
+        if (ok) {
+          score++;
+          btn.classList.add("correct");
+          const r = btn.getBoundingClientRect();
+          celebrate(r.left + r.width / 2, r.top + r.height / 2, 26);
+          clearWrong(q);
+        } else {
+          btn.classList.add("wrong");
+          const ci = choices.findIndex((c) => c.ok);
+          document.querySelector(`.quiz-choices button[data-i="${ci}"]`).classList.add("correct");
+          recordWrong(q);
+        }
+        $("#quizFeedback").innerHTML = ok
+          ? `<span style="color:var(--accent);font-weight:600;">正解！🎉</span>`
+          : `<span style="color:var(--danger);">${esc(q.explain)}</span>`;
+        setTimeout(() => { index++; next(); }, ok ? 1000 : 2400);
+      });
+    });
+  }
+  next();
+}
+
+/* ---------- review (flashcards) ---------- */
+function renderReviewSetup() {
+  const area = $("#reviewArea");
+  if (people.length === 0) {
+    area.innerHTML = `<div class="empty-msg">まだ誰も登録されていません。</div>`;
+    return;
+  }
+  area.innerHTML = `
+    <div class="quiz-setup">
+      <h2 style="font-size:17px;color:var(--accent);margin-bottom:14px;">復習モード</h2>
+      <p style="font-size:13px;color:var(--sub);margin-bottom:16px;">
+        会う前のおさらいに。カードをめくるように、一人ずつ情報を確認できます。
+      </p>
+      <div class="setup-row"><label>復習する範囲（タグで絞る）</label>${tagSelectHTML("reviewTag")}</div>
+      <button class="primary" id="btnStartReview">復習を始める</button>
+    </div>`;
+  $("#btnStartReview").addEventListener("click", () => {
+    const tag = $("#reviewTag").value;
+    const pool = people.filter((p) => !tag || (p.tags || []).includes(tag));
+    if (!pool.length) { toast("このタグの人がいません"); return; }
+    startReview(shuffle(pool));
+  });
+}
+
+function startReview(pool) {
+  let index = 0;
+  let revealed = false;
+
+  function render() {
+    const p = pool[index];
+    const area = $("#reviewArea");
+    area.innerHTML = `
+      <div class="quiz-progress">${index + 1} / ${pool.length} 人目</div>
+      <div class="flash-card" id="flashCard">
+        ${p.photo ? `<img src="${p.photo}" alt="">` : `<div class="no-photo-big" style="margin:0 auto;">👤</div>`}
+        ${revealed ? `
+          <div style="font-size:20px;font-weight:700;margin-top:12px;">${esc(p.name) || "(名前なし)"}</div>
+          ${p.furigana ? `<div style="font-size:12px;color:var(--sub);">${esc(p.furigana)}</div>` : ""}
+          <div class="flash-detail">${detailSectionsHTML(p) || `<div class="empty-msg" style="padding:10px;">詳細情報は未登録です</div>`}</div>
+        ` : `<div class="hint">タップして名前と情報を表示</div>`}
+      </div>
+      <div class="flash-nav">
+        <button class="ghost" id="btnPrev" ${index === 0 ? "disabled" : ""}>← 前へ</button>
+        <button class="ghost" id="btnReviewEnd">終了</button>
+        <button class="primary" id="btnNext">${index === pool.length - 1 ? "最初から" : "次へ →"}</button>
+      </div>`;
+    $("#flashCard").addEventListener("click", () => { revealed = !revealed; render(); });
+    $("#btnPrev").addEventListener("click", (e) => { e.stopPropagation(); if (index > 0) { index--; revealed = false; render(); } });
+    $("#btnNext").addEventListener("click", () => {
+      index = (index + 1) % pool.length;
+      revealed = false;
+      render();
+    });
+    $("#btnReviewEnd").addEventListener("click", renderReviewSetup);
+  }
+  render();
+}
+
+/* ---------- export / import ---------- */
+$("#btnExport").addEventListener("click", () => {
+  const data = JSON.stringify({ app: "hitooboe", version: 1, exportedAt: new Date().toISOString(), people }, null, 2);
+  const blob = new Blob([data], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `人覚え_バックアップ_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast("バックアップを書き出しました");
+});
+
+$("#btnImport").addEventListener("click", () => $("#importFile").click());
+$("#importFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  e.target.value = "";
+  try {
+    const json = JSON.parse(await file.text());
+    const list = Array.isArray(json.people) ? json.people : (Array.isArray(json) ? json : null);
+    if (!list) throw new Error("形式が違います");
+    for (const p of list) {
+      if (!p.id) p.id = uid();
+      await storePerson(normalizePerson(p));
+    }
+    renderList();
+    toast(`${list.length} 人分を読み込みました（同じIDは上書き）`);
+  } catch (err) {
+    showError("読み込みに失敗しました: " + err.message);
+  }
+});
+
+/* ---------- error surfacing ---------- */
+window.addEventListener("error", (e) => showError(e.message + (e.filename ? `（${e.lineno}行目）` : "")));
+window.addEventListener("unhandledrejection", (e) => {
+  showError(String(e.reason && e.reason.message ? e.reason.message : e.reason));
+});
+
+/* ---------- PWA: ネット公開時（https）のみサービスワーカーを登録 ---------- */
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+
+/* ---------- init ---------- */
+initStorage().then((loaded) => {
+  people = loaded.map(normalizePerson);
+  renderList();
+  if (storageMode === "memory") {
+    const msg = document.createElement("div");
+    msg.style.cssText = "background:#f5dcda;color:#b5514c;padding:10px 16px;border-radius:10px;font-size:13px;margin-bottom:14px;";
+    msg.textContent = "⚠ この環境ではデータを保存できません（閉じると消えます）。ChromeやEdgeなどのブラウザでこのファイルを開いてください。";
+    document.querySelector("main").prepend(msg);
+  }
+});
+</script>
+</body>
+</html>
